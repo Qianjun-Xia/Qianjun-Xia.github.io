@@ -15,7 +15,11 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const col = (v, fallback) => new THREE.Color(v || fallback);
-const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });
+// Matt things are lit as plain diffuse surfaces; only smooth ones get highlights.
+function mat(color, o = {}) {
+  const { roughness = 0.85, ...rest } = o;
+  return roughness < 0.6 ? new THREE.MeshStandardMaterial({ color, roughness, ...rest }) : new THREE.MeshLambertMaterial({ color, ...rest });
+}
 const glow = (color, k = 1.6) => new THREE.MeshStandardMaterial({ color: 0x000000, emissive: color, emissiveIntensity: k, roughness: 1 });
 
 function put(parent, geo, material, x, y, z) {
@@ -26,9 +30,45 @@ function put(parent, geo, material, x, y, z) {
   parent.add(m);
   return m;
 }
-const box = (p, w, h, d, m, x, y, z, r = 0.03) => put(p, new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2, h / 2, d / 2) * 0.98), m, x, y, z);
+const box = (p, w, h, d, m, x, y, z, r = 0.03) => {
+  const rad = Math.min(r, w / 2, h / 2, d / 2) * 0.98;      // an edge rounded by under a centimetre is left square
+  return put(p, rad < 0.012 ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 2, rad), m, x, y, z);
+};
 const cyl = (p, rt, rb, h, m, x, y, z, seg = 20) => put(p, new THREE.CylinderGeometry(rt, rb, h, seg), m, x, y, z);
-const ball = (p, r, m, x, y, z) => put(p, new THREE.SphereGeometry(r, 20, 14), m, x, y, z);
+const ball = (p, r, m, x, y, z) => put(p, new THREE.SphereGeometry(r, r < 0.12 ? 10 : 20, r < 0.12 ? 8 : 14), m, x, y, z);
+
+// Many small still things as one mesh, each keeping its own colour, or all taking `material` if one is given.
+function fuse(parent, meshes, material) {
+  if (meshes.length < 2) return;
+  let nv = 0, ni = 0;
+  for (const m of meshes) { nv += m.geometry.attributes.position.count; ni += m.geometry.index.count; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), idx = new Uint32Array(ni);
+  const v = new THREE.Vector3(), n3 = new THREE.Matrix3();
+  let vo = 0, io = 0;
+  for (const m of meshes) {
+    m.updateMatrix();
+    n3.getNormalMatrix(m.matrix);
+    const p = m.geometry.attributes.position, n = m.geometry.attributes.normal, c = m.material.color;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m.matrix).toArray(pos, (vo + i) * 3);
+      v.fromBufferAttribute(n, i).applyMatrix3(n3).normalize().toArray(nor, (vo + i) * 3);
+      c.toArray(col, (vo + i) * 3);
+    }
+    const ix = m.geometry.index.array;
+    for (let i = 0; i < ix.length; i++) idx[io + i] = ix[i] + vo;
+    vo += p.count;
+    io += ix.length;
+    parent.remove(m);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  if (!material) g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  const out = put(parent, g, material || new THREE.MeshLambertMaterial({ vertexColors: true }), 0, 0, 0);
+  if (material) out.castShadow = false;
+  return out;
+}
 
 // ------------------------------------------------------------- the catalogue
 // Each builds itself into `g`, standing on y = 0 and facing +z. `c` is its
@@ -74,16 +114,18 @@ const THINGS = {
     box(g, w, h, 0.03, wood, 0, h / 2, -d / 2 + 0.015, 0.008);
     for (const x of [-w / 2 + 0.02, w / 2 - 0.02]) box(g, 0.04, h, d, wood, x, h / 2, 0, 0.008);
     const palette = [c2, 0xc9788a, 0x5fcfc0, 0xf1c27d, 0x7f8de0, 0xe9e2f5];
+    const books = [];
     for (let r = 0; r < 5; r++) {
       const y = 0.03 + r * (h - 0.06) / 4;
       box(g, w, 0.035, d, wood, 0, y, 0, 0.008);
       if (r === 4) break;
       for (let i = 0, x = -w / 2 + 0.09; x < w / 2 - 0.1; i++) {
         const bw = 0.04 + ((i * 7 + r * 3) % 5) * 0.008, bh = 0.22 + ((i * 5 + r) % 4) * 0.03;
-        if ((i + r * 2) % 6 !== 5) box(g, bw, bh, d * 0.75, mat(palette[(i + r) % palette.length], { roughness: 0.9 }), x + bw / 2, y + 0.018 + bh / 2, 0, 0.005);
+        if ((i + r * 2) % 6 !== 5) books.push(box(g, bw, bh, d * 0.75, mat(palette[(i + r) % palette.length], { roughness: 0.9 }), x + bw / 2, y + 0.018 + bh / 2, 0, 0.005));
         x += bw + 0.006;
       }
     }
+    fuse(g, books);
   },
   plant(g, c, c2) {
     cyl(g, 0.19, 0.14, 0.32, mat(c2, { roughness: 0.9 }), 0, 0.16, 0);
@@ -181,11 +223,14 @@ export function buildHome(d, key = "home") {
   put(g, new THREE.PlaneGeometry(1.36, 0.96), glow(col(R.window, "#ffd9a0"), 0.55), w * 0.12, 1.55, z0 + 0.055).castShadow = false;
   // A string of lights along the tops of the walls.
   const bulb = glow(col(R.lights, "#ffc98a"), 2.2), bg = new THREE.SphereGeometry(0.035, 8, 6);
+  const alongSide = [], alongBack = [];
   for (let i = 0; i <= 10; i++) {
     const u = i / 10, sag = Math.sin(u * Math.PI * 3) * 0.06;
-    put(side, bg, bulb, x0 + 0.06, H - 0.35 + sag, z0 + 0.2 + u * (dp - 0.4)).castShadow = false;
-    put(g, bg, bulb, x0 + 0.2 + u * (w - 0.4), H - 0.35 + sag, z0 + 0.06).castShadow = false;
+    alongSide.push(put(side, bg, bulb, x0 + 0.06, H - 0.35 + sag, z0 + 0.2 + u * (dp - 0.4)));
+    alongBack.push(put(g, bg, bulb, x0 + 0.2 + u * (w - 0.4), H - 0.35 + sag, z0 + 0.06));
   }
+  fuse(side, alongSide, bulb);
+  fuse(g, alongBack, bulb);
 
   let lamp = new THREE.Vector3(0, 1.4, 0);
   for (const t of d.things || []) {

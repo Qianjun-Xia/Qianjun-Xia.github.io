@@ -66,7 +66,14 @@ const C = {
 
 // ------------------------------------------------------------------ helpers
 
-const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.82, metalness: 0, ...o });
+// Most of the room is matt: cloth, wood, plaster. Those are lit as plain
+// diffuse surfaces, which costs a fraction of the full treatment for each of
+// the lights; only what is smooth or metal enough to catch a highlight gets that.
+function mat(color, o = {}) {
+  const { roughness = 0.82, metalness = 0, ...rest } = o;
+  if (metalness > 0 || roughness < 0.6) return new THREE.MeshStandardMaterial({ color, roughness, metalness, ...rest });
+  return new THREE.MeshLambertMaterial({ color, ...rest });
+}
 const glow = (color, intensity = 2) =>
   new THREE.MeshStandardMaterial({ color: 0x000000, emissive: color, emissiveIntensity: intensity, roughness: 1 });
 
@@ -79,14 +86,49 @@ function add(parent, geo, material, x = 0, y = 0, z = 0, shadow = true) {
   return m;
 }
 // A box with softened edges. Almost everything in the room is one of these.
+// An edge rounded by less than a centimetre is not seen, so it is left square;
+// a square box is twelve triangles where a rounded one is three hundred.
 function box(parent, w, h, d, material, x, y, z, r = 0.025) {
   const rad = Math.min(r, w / 2, h / 2, d / 2) * 0.98;
-  return add(parent, new RoundedBoxGeometry(w, h, d, 3, rad), material, x, y, z);
+  return add(parent, rad < 0.012 ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 2, rad), material, x, y, z);
 }
 const cyl = (parent, rt, rb, h, material, x, y, z, seg = 24) =>
   add(parent, new THREE.CylinderGeometry(rt, rb, h, seg), material, x, y, z);
 const ball = (parent, r, material, x, y, z) =>
-  add(parent, new THREE.SphereGeometry(r, 28, 20), material, x, y, z);
+  add(parent, r < 0.06 ? new THREE.SphereGeometry(r, 12, 8) : r < 0.2 ? new THREE.SphereGeometry(r, 20, 14) : new THREE.SphereGeometry(r, 28, 20), material, x, y, z);
+
+// Many small still things drawn as one: the meshes are replaced by a single
+// mesh holding all of them, each keeping its own colour.
+function fuse(parent, meshes) {
+  if (meshes.length < 2) return;
+  let nv = 0, ni = 0;
+  for (const m of meshes) { nv += m.geometry.attributes.position.count; ni += m.geometry.index.count; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), idx = new Uint32Array(ni);
+  const v = new THREE.Vector3(), n3 = new THREE.Matrix3();
+  let vo = 0, io = 0;
+  for (const m of meshes) {
+    m.updateMatrix();
+    n3.getNormalMatrix(m.matrix);
+    const p = m.geometry.attributes.position, n = m.geometry.attributes.normal, c = m.material.color;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m.matrix).toArray(pos, (vo + i) * 3);
+      v.fromBufferAttribute(n, i).applyMatrix3(n3).normalize().toArray(nor, (vo + i) * 3);
+      c.toArray(col, (vo + i) * 3);
+    }
+    const ix = m.geometry.index.array;
+    for (let i = 0; i < ix.length; i++) idx[io + i] = ix[i] + vo;
+    vo += p.count;
+    io += ix.length;
+    parent.remove(m);
+    m.geometry.dispose();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  return add(parent, g, new THREE.MeshLambertMaterial({ vertexColors: true }));
+}
 
 function paint(w, h, draw) {
   const c = document.createElement("canvas");
@@ -520,13 +562,16 @@ const arm = { joints: [] };
 
 function bookRow(parent, x0, x1, y, z, depth) {
   let x = x0;
+  const row = [];
   while (x < x1 - 0.07) {
     const w = rr(0.035, 0.075), h = rr(0.2, 0.3);
     if (rand() < 0.12) { x += rr(0.05, 0.14); continue; }
     const b = box(parent, w, h, depth * rr(0.75, 0.95), mat(pick(C.books), { roughness: 0.9 }), x + w / 2, y + h / 2, z, 0.006);
     if (rand() < 0.1) { b.rotation.z = -0.22; b.position.x += 0.02; x += 0.03; }
     x += w + 0.004;
+    row.push(b);
   }
+  fuse(parent, row);
 }
 
 // Tall shelf, right of the window.
@@ -972,7 +1017,8 @@ function steer(dt, thrust, piloting) {
   for (const key of ["low", "mid", "high"]) u[key].value.copy(MY_SKY[key]).lerp(first ? first.h.sky[key] : MY_SKY[key], w);
   hearth.forEach((l, i) => {
     const o = order[i];
-    if (!o) { l.intensity = 0; return; }
+    l.visible = !!o && o.d < 70;
+    if (!l.visible) return;
     l.position.copy(o.h.lamp);
     o.h.group.localToWorld(l.position);
     l.intensity = 2.4 * Math.min(1, Math.max(0, (70 - o.d) / 50));
@@ -1289,11 +1335,14 @@ canvas.addEventListener("wheel", (e) => {
 
 // ------------------------------------------------------------------ render
 
-const target4x = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+// On a dense screen the pixels are small enough that two samples each smooth an edge as well as four do on a plain one.
+const target4x = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: PX > 1 ? 2 : 4 });
 const composer = new EffectComposer(renderer, target4x);
 composer.setPixelRatio(PX);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.42, 0.65, 0.86);
+// The glow is worked out at half the size of the picture: it is a blur, and nobody can
+// count its pixels. The radius is drawn in to match, since each step now reaches twice as far.
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.42, 0.3, 0.86);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -1301,6 +1350,7 @@ function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   composer.setSize(w, h);
+  bloom.setSize((w * renderer.getPixelRatio()) / 2, (h * renderer.getPixelRatio()) / 2);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   fit = Math.min(2.4, Math.max(1, 1.25 / camera.aspect));
@@ -1376,8 +1426,9 @@ function frame() {
 
   // Mimi's fur, by how large she is on screen: all of it close to, none from across the room.
   {
-    const size = 0.5 / (camera.position.distanceTo(cat.root.getWorldPosition(seen)) * Math.tan((camera.fov * Math.PI) / 360));
-    const want = scope.on ? 0 : size > 0.2 ? 6 : size > 0.11 ? 3 : size > 0.055 ? 2 : 0;
+    // `size` is how much of the height of the screen she takes up.
+    const size = 0.5 / (2 * camera.position.distanceTo(cat.root.getWorldPosition(seen)) * Math.tan((camera.fov * Math.PI) / 360));
+    const want = scope.on ? 0 : size > 0.22 ? 6 : size > 0.13 ? 3 : size > 0.085 ? 2 : 0;
     cat.fur(Math.min(want, pace.level === 0 ? 6 : pace.level === 1 ? 3 : 0, cat.layers));
   }
   renderer.shadowMap.needsUpdate = (pace.frame++ & 1) === 0;
@@ -1391,6 +1442,7 @@ function frame() {
     tv.tex.needsUpdate = true;
   }
   tv.light.intensity = tv.on ? 1.5 + Math.sin(t * 9) * 0.12 + Math.sin(t * 23) * 0.08 : 0;
+  tv.light.visible = tv.on;              // a light that is off is taken out of the sums altogether
   const offer = reader.open || scope.on ? null : person.offer;
   const say = offer ? (offer.blocked ? offer.text : "E · " + offer.text + (offer.hint ? "  ·  " + offer.hint : "")) : "";
   if (promptEl && promptEl.textContent !== say) { promptEl.textContent = say; promptEl.hidden = !say; }

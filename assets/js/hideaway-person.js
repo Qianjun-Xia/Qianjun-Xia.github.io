@@ -25,7 +25,12 @@ const LOOK = { skin: "#ffd9bd", hair: "#3b2a24", top: "#f3b562", trim: "#fff3dc"
 function figure() {
   const root = new THREE.Group();
   // A little light of their own, so their face is not lost in the blue of the room.
-  const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, emissive: color, emissiveIntensity: 0.16, ...o });
+  const mat = (color, o = {}) => {
+    const { roughness = 0.85, ...rest } = o;
+    return roughness < 0.6
+      ? new THREE.MeshStandardMaterial({ color, roughness, emissive: color, emissiveIntensity: 0.16, ...rest })
+      : new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.16, ...rest });
+  };
   const put = (parent, geo, material, x, y, z, sx = 1, sy = 1, sz = 1) => {
     const m = new THREE.Mesh(geo, material);
     m.position.set(x, y, z);
