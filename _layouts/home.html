@@ -4,7 +4,11 @@ layout: base
 <main id="main" class="surface">
   <section class="land">
     <div class="wrap land__in">
-      <div class="land__art">{% include arm.html %}</div>
+      <div class="land__art">
+        {% include arm.html %}
+        {%- comment -%}Sits over the drawn button. Hidden until drop.js is running, since it does nothing without it.{%- endcomment %}
+        <button class="arm-btn" type="button" aria-label="Press the button" hidden></button>
+      </div>
 
       <h1 class="land__name">{{ site.author.name | split: " " | join: "<br>" }}</h1>
       <p class="land__tag">{{ page.tagline }}</p>

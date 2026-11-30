@@ -8,6 +8,9 @@
 <title>{% if page.url == "/" %}{{ site.author.name }} — {{ site.description }}{% else %}{{ page_title }} · {{ site.author.name }}{% endif %}</title>
 <meta name="description" content="{{ page_desc }}">
 <meta name="author" content="{{ site.author.name }}">
+{%- if page.noindex %}
+<meta name="robots" content="noindex, nofollow">
+{%- endif %}
 <link rel="canonical" href="{{ page.url | absolute_url }}">
 
 <meta property="og:type" content="{% if page.collection %}article{% else %}website{% endif %}">

@@ -630,7 +630,7 @@
   top: 0;
   left: 0;
   will-change: transform;
-  transition: opacity 0.4s ease, scale 0.4s ease;
+  transition: opacity 0.4s ease;
 
   svg {
     width: 100%;
@@ -713,262 +713,133 @@
   }
 }
 
-// ---------------------------------------------- the gorilla
+// ---------------------------------------------- the button
 
-// It arrives when the pile is full: hops in, beats its chest, then opens up
-// and inhales everything. Positioned by drop.js; every colour comes from the
-// page tokens, so it recolours with the palette like the arm illustration.
-.gor {
+// A real button laid over the one drawn in the arm illustration, so it can
+// be pressed by hand as well as by the arm. Sized in the artwork's own
+// proportions (viewBox 320 x 150) so it tracks the drawing at any width.
+.land__art {
+  position: relative;
+}
+
+.arm-btn {
   position: absolute;
-  bottom: 0;
-  left: 50%;
-  width: 150px;
-  z-index: 2;
-  pointer-events: none;
-  transform-origin: 50% 100%;
+  left: 78.5%;
+  top: 74%;
+  width: 13%;
+  height: 20%;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+// ---------------------------------------------- the vortex
+
+// It opens when the pile is full and the arm presses its button: everything
+// on the stage spirals in, and then it waits a while as a door to the hidden
+// page. Placed, drawn and driven by drop.js; it reads its colours from the
+// page tokens, so it recolours with the palette like the arm illustration.
+//
+// It sits one layer under the stage, so the props pass over it on their way
+// in, and the stage takes no pointer events, so it can still be clicked.
+.vortex {
+  position: fixed;
+  z-index: 29;
+  translate: -50% -50%;
+  display: block;
+  border-radius: 50%;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 6px;
+  }
+}
+
+.vortex__body {
+  position: absolute;
+  inset: 0;
+  transition: scale 0.25s ease;
   will-change: transform;
 }
 
-.gor__svg {
+.vortex:hover .vortex__body,
+.vortex:focus-visible .vortex__body {
+  scale: 1.07;
+}
+
+// The vortex itself is drawn here by drop.js, a frame at a time.
+.vortex__canvas {
   width: 100%;
-  height: auto;
+  height: 100%;
   display: block;
-  overflow: visible;
 }
 
-.gor-fur {
-  fill: var(--ink);
-}
-
-.gor-skin {
-  fill: var(--accent);
-  opacity: 0.55;
-}
-
-.gor-ear-in {
-  opacity: 0.75;
-}
-
-.gor-foot {
-  fill: var(--ink);
-}
-
-.gor-arm {
-  stroke: var(--ink);
-  fill: var(--ink);
-  transform-box: view-box;
-}
-
-.gor-arm--l {
-  transform-origin: 36px 80px;
-}
-
-.gor-arm--r {
-  transform-origin: 84px 80px;
-}
-
-.gor-brow {
-  stroke: var(--panel);
-  opacity: 0.5;
-}
-
-.gor-eye {
-  fill: var(--panel);
-}
-
-.gor-pupil,
-.gor-nostril {
-  fill: var(--ink);
-}
-
-.gor-maw {
-  // Darker than the muzzle it sits on, with a lighter lip so the rim stays
-  // readable even when the mouth opens past the edge of the face.
-  fill: var(--ink);
-  stroke: var(--accent);
-  stroke-width: 2.5;
-}
-
-.gor-tongue {
-  fill: var(--accent);
+// The invitation under it, once the pile has gone.
+.vortex__hint {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  translate: -50% 0;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--soft);
   opacity: 0;
-  transform-box: view-box;
-  transform-origin: 60px 69px;
-  transform: scale(0.2);
+  transition: opacity 0.5s ease 0.3s;
 }
 
-.gor-mouth,
-.gor-muzzle,
-.gor-torso,
-.gor-head {
-  transform-box: view-box;
+.vortex.is-open .vortex__hint {
+  opacity: 1;
 }
 
-// The snout stretches down with the jaw, so a wide mouth reads as a gape
-// rather than as a hole cut in the face.
-.gor-muzzle {
-  transform-origin: 60px 30px;
+.vortex:hover .vortex__hint {
+  color: var(--ink);
 }
 
-.gor-mouth {
-  transform-origin: 60px 65px;
+.vortex.is-opening .vortex__body {
+  animation: vx-open 700ms cubic-bezier(0.2, 1.25, 0.4, 1) both;
 }
 
-.gor-torso {
-  transform-origin: 60px 118px;
+.vortex.is-closing {
+  pointer-events: none;
+
+  .vortex__body {
+    animation: vx-close 600ms cubic-bezier(0.6, 0, 0.9, 0.4) forwards;
+  }
 }
 
-.gor-head {
-  transform-origin: 60px 74px;
+@keyframes vx-open {
+  from { transform: scale(0) rotate(200deg); }
+  to   { transform: scale(1) rotate(0deg); }
 }
 
-// --- entrance: three bounces up onto the pile ---
-
-.gor.is-hopping {
-  animation: gor-hop 900ms cubic-bezier(0.3, 0.9, 0.4, 1) forwards;
+@keyframes vx-close {
+  from { transform: scale(1) rotate(0deg); }
+  to   { transform: scale(0) rotate(-260deg); }
 }
 
-@keyframes gor-hop {
-  0%   { transform: translate(-50%, 130%) scale(0.8); }
-  30%  { transform: translate(-50%, -18%) scale(1.04); }
-  46%  { transform: translate(-50%, 4%) scale(0.94); }
-  66%  { transform: translate(-50%, -12%) scale(1.02); }
-  82%  { transform: translate(-50%, 2%) scale(0.97); }
-  100% { transform: translate(-50%, 0) scale(1); }
-}
-
-// --- chest beating ---
-
-.gor.is-beating {
-  transform: translate(-50%, 0);
-  animation: gor-brace 1200ms ease-in-out;
-}
-
-.gor.is-beating .gor-arm--l {
-  animation: gor-thump-l 400ms ease-in-out 3;
-}
-
-.gor.is-beating .gor-arm--r {
-  animation: gor-thump-r 400ms ease-in-out 3;
-}
-
-.gor.is-beating .gor-torso {
-  animation: gor-puff 400ms ease-in-out 3;
-}
-
-@keyframes gor-brace {
-  0%, 100% { transform: translate(-50%, 0) rotate(0deg); }
-  25%      { transform: translate(-50%, -3%) rotate(-2deg); }
-  75%      { transform: translate(-50%, -3%) rotate(2deg); }
-}
-
-@keyframes gor-thump-l {
-  0%, 100% { transform: rotate(0deg); }
-  40%      { transform: rotate(-38deg); }
-  60%      { transform: rotate(-30deg); }
-}
-
-@keyframes gor-thump-r {
-  0%, 100% { transform: rotate(0deg); }
-  40%      { transform: rotate(38deg); }
-  60%      { transform: rotate(30deg); }
-}
-
-@keyframes gor-puff {
-  0%, 100% { transform: scale(1, 1); }
-  45%      { transform: scale(1.07, 0.95); }
-}
-
-// --- inhaling ---
-
-.gor.is-sucking {
-  transform: translate(-50%, 0);
-  animation: gor-heave 380ms ease-in-out infinite;
-}
-
-// Purse, then snap open past the mark and settle — the anticipation is what
-// makes it read as a gulp of air rather than a shape being scaled. Once open
-// it breathes, in time with the body.
-.gor.is-sucking .gor-mouth {
-  animation:
-    gor-gape 520ms cubic-bezier(0.34, 1.7, 0.5, 1) forwards,
-    gor-breathe 760ms ease-in-out 520ms infinite;
-}
-
-.gor.is-sucking .gor-muzzle {
-  animation: gor-jaw 520ms cubic-bezier(0.34, 1.5, 0.5, 1) forwards;
-}
-
-.gor.is-sucking .gor-tongue {
-  animation: gor-tongue-out 420ms cubic-bezier(0.34, 1.6, 0.5, 1) 220ms forwards;
-}
-
-.gor.is-sucking .gor-head {
-  animation: gor-tilt 520ms cubic-bezier(0.34, 1.5, 0.5, 1) forwards;
-}
-
-.gor.is-sucking .gor-arm--l {
-  transform: rotate(-58deg);
-}
-
-.gor.is-sucking .gor-arm--r {
-  transform: rotate(58deg);
-}
-
-// Sized so the open mouth lands between the nostrils and the chin: a wider
-// scale would climb over the nose, which is what the first attempt did.
-@keyframes gor-jaw {
-  0%   { transform: scaleY(1); }
-  18%  { transform: scaleY(0.96); }         // draw up with the purse
-  55%  { transform: scaleY(1.24); }
-  100% { transform: scaleY(1.18); }
-}
-
-@keyframes gor-gape {
-  0%   { transform: scale(1, 1); }
-  18%  { transform: scale(0.72, 0.6); }     // purse first
-  55%  { transform: scale(1.36, 4.4); }     // fly open past the mark
-  75%  { transform: scale(1.18, 3.6); }
-  100% { transform: scale(1.25, 3.9); }     // round, not a tall oval
-}
-
-@keyframes gor-breathe {
-  0%, 100% { transform: scale(1.25, 3.9); }
-  45%      { transform: scale(1.34, 4.25); }
-}
-
-@keyframes gor-tongue-out {
-  0%   { opacity: 0; transform: scale(0.2) translateY(-6px); }
-  70%  { opacity: 1; transform: scale(1.12) translateY(1px); }
-  100% { opacity: 1; transform: scale(1) translateY(0); }
-}
-
-@keyframes gor-tilt {
-  0%   { transform: translateY(0) scale(1); }
-  18%  { transform: translateY(1.5px) scale(0.98); }   // duck, then lift
-  100% { transform: translateY(-3px) scale(1.05); }
-}
-
-@keyframes gor-heave {
-  0%, 100% { transform: translate(-50%, 0) scale(1, 1); }
-  50%      { transform: translate(-50%, -1%) scale(1.02, 0.99); }
-}
-
-// --- exit ---
-
-.gor.is-leaving {
-  animation: gor-leave 700ms cubic-bezier(0.5, 0, 0.8, 0.4) forwards;
-}
-
-@keyframes gor-leave {
-  0%   { transform: translate(-50%, 0) scale(1); }
-  22%  { transform: translate(-50%, -24%) scale(1.06); }
-  100% { transform: translate(-50%, 135%) scale(0.82); }
-}
-
-// A prop being swallowed shrinks into the mouth rather than just vanishing.
+// A prop being swallowed fades at the eye rather than just vanishing.
+//
+// The shrink is on the artwork inside, not on the prop: the prop is placed
+// by a transform, and scaling it would scale that offset too and send it
+// sliding toward the corner of the stage as it went.
 .drop-prop.is-eaten {
   opacity: 0;
-  scale: 0.25;
-  transition: opacity 0.22s ease-in, scale 0.22s ease-in;
+  transition: opacity 0.22s ease-in;
+
+  svg {
+    scale: 0.25;
+    transition: scale 0.22s ease-in;
+  }
 }

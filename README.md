@@ -14,7 +14,12 @@ Built with Jekyll, served by GitHub Pages from `master`.
 | `_data/navigation.yml` | The numbered index on the landing page and the header nav |
 | `_layouts/`, `_includes/` | Templates. `arm.html` is the landing illustration, `drops.html` the falling props |
 | `_sass/` | `_tokens.scss` holds the palette and type; `_site.scss` the layout |
-| `assets/js/drop.js` | The click-to-drop toy |
+| `assets/js/drop.js` | The click-to-drop toy: the falling props, the arm's button press, and the vortex, which it draws on a canvas |
+| `_pages/hideaway.md` | The page behind the vortex. Unlisted and marked `noindex`, but public like the rest of the site |
+| `_layouts/hideaway.html`, `assets/js/hideaway.js` | That page: a standalone night-coloured layout, and the 3D room it shows, built from primitives with the vendored three.js in `assets/js/lib/three/` |
+| `assets/js/hideaway-cat.js` | Mimi, the cat who lives in that room: a skinned, rigged model and the behaviour that walks her between the bed, chair, desk and floor |
+| `assets/js/hideaway-person.js` | The small figure you walk about as (WASD, Space to jump, E to use what is near, V for first person), and the collision that stops them at the furniture |
+| `_data/hideaway.yml` | The books on the shelf in that room: titles and text, shown when you take one down |
 
 ## Design
 

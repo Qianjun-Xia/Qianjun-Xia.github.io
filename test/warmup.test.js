@@ -9,10 +9,8 @@ const R = path.resolve(__dirname, '..');
 const strip = t => t.replace(/\{%-?[\s\S]*?-?%\}/g, '');
 const sprite  = strip(fs.readFileSync(`${R}/_includes/drops.html`, 'utf8'));
 const arm     = strip(fs.readFileSync(`${R}/_includes/arm.html`, 'utf8'));
-const gorilla = strip(fs.readFileSync(`${R}/_includes/gorilla.html`, 'utf8'));
 
 const dom = new JSDOM(`<!doctype html><html><body>${sprite}
-<div id="gorilla-art" hidden>${gorilla}</div>
 <main class="surface"><section class="land"><div class="land__in">
   <div class="land__art">${arm}</div>
   <h1 class="land__name">Qianjun<br>Xia</h1>

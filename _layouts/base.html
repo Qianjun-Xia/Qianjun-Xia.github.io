@@ -13,9 +13,8 @@
     {%- endcomment -%}
     {%- if page.drops %}
     {% include drops.html %}
-    <div id="gorilla-art" hidden>{% include gorilla.html %}</div>
     {%- endif %}
     {{ content }}
-    {%- if page.drops %}<script src="{{ '/assets/js/drop.js' | relative_url }}" defer></script>{% endif %}
+    {%- if page.drops %}<script src="{{ '/assets/js/drop.js' | relative_url }}" data-door="{{ '/hideaway/' | relative_url }}" defer></script>{% endif %}
   </body>
 </html>

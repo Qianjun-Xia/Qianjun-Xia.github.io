@@ -1,0 +1,28 @@
+# What is in the hidden room (/hideaway/).
+#
+# books: what comes down off the shelf when you walk up to it and press E.
+#   title   the name on the cover
+#   colour  the cover, any CSS colour
+#   text    what is inside; leave a blank line between paragraphs
+#
+# The three below are placeholders. Replace them with your own, add as many
+# as you like. Remember the repository is public: anything written here can be
+# read by anyone who looks, whether or not they find the room.
+books:
+  - title: "A notebook"
+    colour: "#c9788a"
+    text: |
+      Nothing is written here yet.
+
+      This is the first book on the shelf. Whatever you put in
+      _data/hideaway.yml under "books" turns up here.
+  - title: "Mimi"
+    colour: "#e0934a"
+    text: |
+      A page for the cat.
+
+      Still blank. She would probably sit on it anyway.
+  - title: "Things to remember"
+    colour: "#5fcfc0"
+    text: |
+      Empty for now.
