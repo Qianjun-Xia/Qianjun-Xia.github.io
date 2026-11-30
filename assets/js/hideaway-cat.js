@@ -341,6 +341,7 @@ uniform vec4 uEye;
 varying vec3 vRest;
 varying vec4 vReg;
 uniform float uShell;
+uniform float uDim;
 
 float h31(vec3 p) { p = fract(p * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
 float vn(vec3 p) {
@@ -439,7 +440,7 @@ function furMaterial(uniforms, shell = 0, furry = true) {
             if (uShell > reach || length(fc) > .6 * (1. - .7 * uShell / reach)) discard;
             diffuseColor.rgb *= mix(.66, 1.06, uShell);
           #elif defined(UNDERCOAT)
-            diffuseColor.rgb *= mix(1., .6, smoothstep(0., .3, vReg.w));
+            diffuseColor.rgb *= mix(1., uDim, smoothstep(0., .3, vReg.w));       // the skin is in shadow under the fur, when there is fur
           #endif`)
         // She carries a little light of her own, so she is still ginger in the dark of the room.
         .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * .1;");
@@ -576,6 +577,7 @@ export function createCat(places, { shells = 6 } = {}) {
   for (const s of [-1, 1]) SOCKETS.push([eyeX, EYE_Y, s * EYE_Z, EYE_R * 0.97]);
 
   const uniforms = {
+    uDim: { value: 0.6 },
     uCoat: { value: new THREE.Color(FUR.coat) }, uStripe: { value: new THREE.Color(FUR.stripe) },
     uPale: { value: new THREE.Color(FUR.pale) }, uWhite: { value: new THREE.Color(FUR.white).multiplyScalar(1.3) },
     uPink: { value: new THREE.Color(FUR.pink) }, uLine: { value: new THREE.Color(FUR.line) },
@@ -983,7 +985,17 @@ export function createCat(places, { shells = 6 } = {}) {
   const hold = (poseName, o = {}) => { held = poseName ? { pose: poseName, ...o } : null; };
   // `pet` is a hand on her: she shuts her eyes and leans into it for a moment.
   const pet = () => { st.purr = 2.4; st.ear = 1; };
-  // `thin` draws only every `step`th layer of her fur (0 for none), for a machine that is struggling.
-  const thin = (step) => layers.forEach((l, i) => { l.visible = step > 0 && (i + 1) % step === 0; });
-  return { root: rig, update, play, hold, pet, thin, where, keepOff, plans: Object.keys(PLANS), poses: Object.keys(POSE) };
+  // `fur` sets how many of the layers of her fur are drawn, spread evenly
+  // through its depth; with none, her skin is drawn in its full colour. From
+  // across the room the layers cannot be told apart, so there is no call to draw them.
+  let shown = -1;
+  const fur = (n) => {
+    n = Math.max(0, Math.min(SHELLS, n | 0));
+    if (n === shown) return;
+    shown = n;
+    layers.forEach((l, i) => { l.visible = n > 0 && ((i + 1) * n) % SHELLS === 0; });
+    uniforms.uDim.value = n > 0 ? 0.6 : 1;
+  };
+  fur(SHELLS);
+  return { root: rig, update, play, hold, pet, fur, layers: SHELLS, where, keepOff, plans: Object.keys(PLANS), poses: Object.keys(POSE) };
 }

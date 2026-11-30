@@ -21,7 +21,8 @@ const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  // No antialiasing here: the scene is drawn into the composer's own multisampled target, and only a flat picture reaches the canvas.
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
 } catch (e) {
   canvas.hidden = true;
   document.getElementById("fallback").hidden = false;
@@ -29,10 +30,13 @@ try {
   throw e;
 }
 
-const PX = Math.min(window.devicePixelRatio || 1, 2);
+// One and a half device pixels to the CSS pixel is the most that is drawn. On a dense
+// screen that is a little over half the work of two, and with multisampling it is hard to tell apart.
+const PX = Math.min(window.devicePixelRatio || 1, 1.5);
 renderer.setPixelRatio(PX);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;      // redrawn every other frame, from the render loop
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 
@@ -958,6 +962,10 @@ function steer(dt, thrust, piloting) {
   // The sky takes on the colour of whoever's home is closest, and the two
   // shared lights go to the two nearest hearths.
   const order = HOMES.map((h) => ({ h, d: h.group.getWorldPosition(seen).distanceTo(camera.position) })).sort((a, b) => a.d - b.d);
+  for (const o of order) {
+    const far = o.d > (o.h.far ? 48 : 56);          // their books and cups, only from close enough to see them
+    if (far !== o.h.far) { o.h.far = far; for (const m of o.h.small) m.visible = !far; }
+  }
   const u = sky.material.uniforms, first = order[0];
   let w = first ? Math.min(1, Math.max(0, (58 - first.d) / 34)) : 0;       // only once you are well on your way there
   w = w * w * (3 - 2 * w);
@@ -1308,7 +1316,7 @@ if (hint && window.matchMedia("(pointer: coarse)").matches) hint.textContent = "
 // If the page cannot keep up, give things up in order of how little they will
 // be missed: half of Mimi's fur, then the rest of it and the extra pixels of a
 // dense screen. Nearly all the triangles on the page are her fur.
-const pace = { slow: 0, level: 0, grace: 5 };
+const pace = { slow: 0, level: 0, grace: 5, frame: 0 };
 function keepPace(raw) {
   if (pace.level >= 2 || document.hidden) return;
   raw = Math.min(raw, 0.1);                        // one long frame, coming back to the tab, is not a slow machine
@@ -1318,7 +1326,7 @@ function keepPace(raw) {
   pace.slow = 0;
   pace.grace = 3;
   pace.level++;
-  cat.thin(pace.level === 1 ? 2 : 0);
+
   if (pace.level === 2 && PX > 1) {
     renderer.setPixelRatio(1);
     composer.setPixelRatio(1);
@@ -1365,6 +1373,14 @@ function frame() {
   person.update(dt, step, fp.on && !person.seated ? fp.yaw : undefined);
   cat.keepOff.chair = person.seated?.name === "chair";
   hearts.update(dt);
+
+  // Mimi's fur, by how large she is on screen: all of it close to, none from across the room.
+  {
+    const size = 0.5 / (camera.position.distanceTo(cat.root.getWorldPosition(seen)) * Math.tan((camera.fov * Math.PI) / 360));
+    const want = scope.on ? 0 : size > 0.2 ? 6 : size > 0.11 ? 3 : size > 0.055 ? 2 : 0;
+    cat.fur(Math.min(want, pace.level === 0 ? 6 : pace.level === 1 ? 3 : 0, cat.layers));
+  }
+  renderer.shadowMap.needsUpdate = (pace.frame++ & 1) === 0;
   if (person.lying && !wasLying && fp.on) { fp.yaw = 0; fp.pitch = 1.15; }      // lying down, they look up at the sky
   wasLying = person.lying;
 
@@ -1459,7 +1475,7 @@ function frame() {
   }
   sky.position.copy(camera.position);
   heavens.position.copy(camera.position);
-  window.__hideaway = { cat, view, camera, target, room, arm, person, fp, tv, moonLamp, reader, scope, pace, ship, HOMES };   // a handle for poking at the scene from the console
 requestAnimationFrame(frame);
 }
+window.__hideaway = { cat, view, camera, target, room, arm, person, fp, tv, moonLamp, reader, scope, pace, ship, HOMES, renderer };   // a handle for poking at the scene from the console
 requestAnimationFrame(frame);

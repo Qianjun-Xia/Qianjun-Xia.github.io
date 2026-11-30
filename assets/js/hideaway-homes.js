@@ -227,9 +227,20 @@ export function buildHome(d, key = "home") {
   g.position.set(+at[0] || 0, +at[1] || 0, +at[2] || 0);
   g.rotation.y = +d.turn || 0;
 
+  // The small things, which from far off are not worth drawing.
+  const small = [];
+  g.traverse((o) => {
+    if (!o.isMesh || o === (planet && planet.children[0])) return;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    const sc = new THREE.Vector3();
+    o.updateWorldMatrix(true, false);
+    o.getWorldScale(sc);
+    if (o.geometry.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z) < 0.24) small.push(o);
+  });
+
   const S = d.sky || {};
   return {
-    group: g, name, key, w, d: dp, lamp, planet, plate, side,
+    group: g, name, key, w, d: dp, lamp, planet, plate, side, small, far: false,
     owner: d.owner || "",
     sky: { low: col(S.low, "#2a1640"), mid: col(S.mid, "#141a44"), high: col(S.high, "#070a1c") },
     home: g.position.clone(), turn: g.rotation.y
