@@ -1,0 +1,53 @@
+# A home in the sky around Qianjun's room (/hideaway/).
+#
+# To add yours: copy this file to _data/homes/<your-name>.yml, change what you
+# like, and commit it. Everything is optional except `name` and `at`.
+#
+# name    what floats above your roof
+# owner   who you are (not shown yet)
+# at      [east, up, south] in metres from Qianjun's room. Keep at least 30
+#         from every other home, and within about 250 of the middle.
+# turn    which way the home faces, in radians
+# size    [width, depth] of the floor, each between 3 and 8
+# sky     the colours of space around you: `low` at the horizon, `mid`, and
+#         `high` overhead. Keep them dark, or the stars will not show.
+# planet  the world that keeps you company: colour, ring (a colour, or false
+#         for none), size (2 to 14). `planet: false` for an empty sky.
+# room    wall, trim, floor, base (the slab underneath), window, lights
+# things  what is in it. Each has
+#           is       one of: bed desk chair sofa table shelf plant tree lamp
+#                    rug tv fire crate
+#           at       [x, z] on the floor; [0, 0] is the middle, the walls are
+#                    along the low-x and low-z edges
+#           turn     radians; 0 faces the open front
+#           colour, colour2, scale (0.5 to 1.6)
+#
+# This one and example-ember.yml are examples. Delete them when real ones arrive.
+name: "Moss"
+owner: "example"
+at: [58, 4, 36]
+turn: 0.5
+size: [5, 4.4]
+sky:
+  low: "#12382e"
+  mid: "#0b2430"
+  high: "#050d18"
+planet:
+  colour: "#9fd08a"
+  ring: "#e9f5c9"
+  size: 8
+room:
+  wall: "#3f6b5a"
+  trim: "#6f9c84"
+  floor: "#8a6a4a"
+  base: "#1f3a33"
+  window: "#d8ffb0"
+  lights: "#c9ff9a"
+things:
+  - { is: rug, at: [0.4, 0.5], colour: "#4fae8e", colour2: "#e9f5c9" }
+  - { is: sofa, at: [0.2, -1.5], colour: "#5f8f6a", colour2: "#f1c27d" }
+  - { is: table, at: [0.4, 0.4], colour: "#6b4a3a" }
+  - { is: tree, at: [-1.9, 1.4], colour: "#4fae8e" }
+  - { is: plant, at: [1.9, -1.6], colour: "#7fd0a0" }
+  - { is: shelf, at: [-2.25, -0.6], turn: 1.5708, colour: "#4d3429" }
+  - { is: lamp, at: [-1.4, -1.6], colour: "#d8ffb0" }

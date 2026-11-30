@@ -108,7 +108,8 @@ function footprints(room, skip) {
   const out = [];
   room.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(room.matrixWorld).invert(), m = new THREE.Matrix4(), v = new THREE.Vector3();
-  const within = (o) => { for (let q = o; q; q = q.parent) if (skip.includes(q)) return true; return false; };
+  // Not an obstacle: anything inside something skipped, or inside something hidden.
+  const within = (o) => { for (let q = o; q && q !== room; q = q.parent) if (!q.visible || skip.includes(q)) return true; return false; };
   room.traverse((o) => {
     if (!o.isMesh || !o.visible || o.userData.walkThrough || within(o)) return;
     const g = o.geometry;
@@ -175,7 +176,19 @@ export function createPerson({ room, skip = [], bounds, spots = [], others = () 
 
   const pos = { x: start.x, z: start.z };
   const st = { yaw: start.yaw, t: 0, walk: 0, stride: 0, seat: null, sit: 0, y: 0, vy: 0, air: false, hop: 0, lying: false, lie: 0, lain: 0, reading: false, read: 0, from: null, blink: 0, nextBlink: 2, bumped: false };
-  let boxes = null;
+  let boxes = null, areas = [bounds];
+
+  // Stay on a floor: if they are over none of them, back to the nearest edge.
+  function keepIn(p) {
+    const m = 0.14;
+    let bx = p.x, bz = p.z, bd = Infinity;
+    for (const a of areas) {
+      const cx = Math.max(a.x0 + m, Math.min(a.x1 - m, p.x)), cz = Math.max(a.z0 + m, Math.min(a.z1 - m, p.z));
+      const d = Math.hypot(cx - p.x, cz - p.z);
+      if (d < bd) { bd = d; bx = cx; bz = cz; }
+    }
+    p.x = bx; p.z = bz;
+  }
 
   function resolve(p) {
     if (!boxes) boxes = footprints(room, [...skip, root]);
@@ -191,8 +204,7 @@ export function createPerson({ room, skip = [], bounds, spots = [], others = () 
         const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), need = RADIUS + o.r;
         if (d < need && d > 1e-6) { p.x += (dx / d) * (need - d); p.z += (dz / d) * (need - d); hit = true; }
       }
-      p.x = Math.max(bounds.x0 + RADIUS, Math.min(bounds.x1 - RADIUS, p.x));
-      p.z = Math.max(bounds.z0 + RADIUS, Math.min(bounds.z1 - RADIUS, p.z));
+      keepIn(p);
       if (!hit) break;
       st.bumped = true;
     }
@@ -242,7 +254,7 @@ export function createPerson({ room, skip = [], bounds, spots = [], others = () 
     if (st.seat) {
       const s = st.seat;
       if (s.lie) return { text: "lie down", run: () => { st.lying = true; st.lain = 0; } };
-      if (s.seated) return { text: text(s.seated.label), run: s.seated.use, hint: "walk to get up" };
+      if (s.seated) return { text: text(s.seated.label), run: s.seated.use, hint: s.stay ? "Esc to get up" : "walk to get up" };
       return { text: "stand up", run: standUp };
     }
     const s = nearest();
@@ -271,7 +283,7 @@ export function createPerson({ room, skip = [], bounds, spots = [], others = () 
       pos.x += (s.x - pos.x) * k(8);
       pos.z += (s.z - pos.z) * k(8);
       st.yaw = lerpAngle(st.yaw, s.yaw, k(8));
-      if (move && Math.hypot(move.x, move.z) > 0.5 && st.sit > 0.9) standUp();       // walking off gets them up
+      if (move && Math.hypot(move.x, move.z) > 0.5 && st.sit > 0.9 && !st.seat.stay) standUp();       // walking off gets them up
     } else if (st.reading) {
       /* standing still with a book */
     } else {
@@ -335,6 +347,8 @@ export function createPerson({ room, skip = [], bounds, spots = [], others = () 
   return {
     root, update, interact, jump, pos,
     stand() { if (st.seat) standUp(); },
+    // The floors they may walk on, as rectangles that overlap where one leads to the next; none for just their own.
+    floors(list) { areas = list && list.length ? list : [bounds]; boxes = null; },
     get y() { return st.y; },
     get yaw() { return st.yaw; },
     get seated() { return st.seat; },

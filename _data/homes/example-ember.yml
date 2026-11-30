@@ -1,0 +1,29 @@
+# An example home; see example-moss.yml for what each line means.
+name: "Ember"
+owner: "example"
+at: [-64, -6, 52]
+turn: -0.4
+size: [4.4, 4]
+sky:
+  low: "#4a1a16"
+  mid: "#2a1028"
+  high: "#0c0612"
+planet:
+  colour: "#e0703a"
+  ring: false
+  size: 11
+room:
+  wall: "#6a3a3a"
+  trim: "#a05a4a"
+  floor: "#7a4a3a"
+  base: "#2a1620"
+  window: "#ffb46b"
+  lights: "#ff9a5a"
+things:
+  - { is: rug, at: [0.2, 0.4], colour: "#c9583a", colour2: "#f1c27d" }
+  - { is: fire, at: [0.2, 0.4] }
+  - { is: bed, at: [-1.5, -0.9], colour: "#a03a3a", colour2: "#f1e6d2" }
+  - { is: chair, at: [1.2, 0.9], turn: -2.2, colour: "#d08a63" }
+  - { is: crate, at: [1.7, -1.6], colour: "#8a5a3a" }
+  - { is: tv, at: [1.0, -1.75], colour: "#4d3429" }
+  - { is: plant, at: [-1.9, 1.5], colour: "#d0a04a", colour2: "#6a3a3a" }

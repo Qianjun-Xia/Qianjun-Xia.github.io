@@ -186,6 +186,24 @@ assets/js/hideaway.js.
         box-shadow: inset 0 0 6vmin rgb(0 0 0 / 0.75);
       }
 
+      /* Who is where, while flying. */
+      .nav { position: fixed; inset: 0; pointer-events: none; }
+      .nav span {
+        position: absolute;
+        left: 0;
+        top: 0;
+        white-space: nowrap;
+        font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+        font-size: 0.66rem;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--glow);
+        padding: 0.3rem 0.6rem;
+        border: 1px solid rgb(255 201 138 / 0.45);
+        border-radius: 999px;
+        background: rgb(7 10 28 / 0.55);
+      }
+
       .fallback {
         position: fixed;
         inset: 0;
@@ -212,7 +230,7 @@ assets/js/hideaway.js.
     <div class="ui">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem">
         <a class="back mono" href="{{ '/' | relative_url }}">← Back out</a>
-        <p class="mono keys"><b>W A S D</b> walk · <b>Space</b> jump<br><b>E</b> use what is near<br><b>V</b> first person<br><b>C</b> follow you · Mimi</p>
+        <p class="mono keys"><b>W A S D</b> walk · <b>Space</b> jump<br><b>E</b> use what is near · <b>Esc</b> get up<br><b>V</b> first person<br><b>C</b> follow you · Mimi</p>
       </div>
       <div>
         <h1 class="title">{{ page.title }}</h1>
@@ -220,6 +238,7 @@ assets/js/hideaway.js.
       </div>
     </div>
 
+    <div class="nav" id="nav"></div>
     <p class="prompt mono" id="prompt" hidden></p>
     <div class="scope" id="scope" hidden><p class="mono" style="margin:0">Drag to sweep · scroll to magnify · E to step back</p></div>
     <div class="book" id="book" hidden>
@@ -231,6 +250,7 @@ assets/js/hideaway.js.
       </div>
     </div>
     <script type="application/json" id="hideaway-data">{{ site.data.hideaway | jsonify }}</script>
+    <script type="application/json" id="hideaway-homes">{{ site.data.homes | jsonify }}</script>
     <p class="fallback mono" id="fallback" hidden>This room needs WebGL, and this browser has it switched off.</p>
     <noscript><p class="fallback mono">This room needs JavaScript.</p></noscript>
 

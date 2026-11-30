@@ -14,6 +14,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { createCat } from "./hideaway-cat.js";
 import { createPerson } from "./hideaway-person.js";
+import { buildHome } from "./hideaway-homes.js";
 
 const canvas = document.getElementById("scene");
 const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -36,7 +37,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 400);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 3000);
 
 // A fixed seed, so the books and stars are the same on every visit.
 let seed = 20261130;
@@ -102,14 +103,17 @@ const sky = new THREE.Mesh(
   new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
+    uniforms: {
+      low: { value: new THREE.Color(0.060, 0.035, 0.110) },
+      mid: { value: new THREE.Color(0.022, 0.030, 0.085) },
+      high: { value: new THREE.Color(0.008, 0.012, 0.040) }
+    },
     vertexShader: "varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: `
       varying vec3 vP;
+      uniform vec3 low, mid, high;
       void main() {
         float h = vP.y * 0.5 + 0.5;
-        vec3 low  = vec3(0.060, 0.035, 0.110);
-        vec3 mid  = vec3(0.022, 0.030, 0.085);
-        vec3 high = vec3(0.008, 0.012, 0.040);
         vec3 c = mix(low, mid, smoothstep(0.0, 0.5, h));
         c = mix(c, high, smoothstep(0.45, 1.0, h));
         gl_FragColor = vec4(c, 1.0);
@@ -117,6 +121,8 @@ const sky = new THREE.Mesh(
   })
 );
 scene.add(sky);
+sky.scale.setScalar(6);        // far enough out that other homes are always in front of it
+const MY_SKY = { low: sky.material.uniforms.low.value.clone(), mid: sky.material.uniforms.mid.value.clone(), high: sky.material.uniforms.high.value.clone() };
 
 // Stars are points that breathe a little, each at its own pace.
 const starMat = new THREE.ShaderMaterial({
@@ -181,6 +187,7 @@ const heavens = new THREE.Group();
 heavens.add(starField(3200, onSphere(150), 1.6, 10));
 heavens.add(starField(5200, onBand(150), 1.2, 5));
 scene.add(heavens);
+heavens.scale.setScalar(6);
 
 // Faint coloured clouds along the band, far behind everything.
 function cloud(color, x, y, z, s, opacity) {
@@ -654,6 +661,8 @@ const bulbs = [];
   }
 }
 
+const HELM = { x: -0.2, z: 1.86 };       // where the room is flown from; built further down
+
 // ------------------------------------------------------------------ television
 
 // A low set against the left wall, past the foot of the bed, and a cushion to
@@ -831,9 +840,151 @@ const cat = createCat({
   // Things on the floor she walks round rather than through.
   // Whoever else is on the floor, so she does not walk through them.
   company: () => (person.seated || person.y > 0.3 ? null : person.pos),
-  avoid: [{ x: WIN.x - 0.05, z: Z0 + 1.2, r: 0.52, open: { x: 0, z: 1 } }, { x: CUSHION.x, z: CUSHION.z, r: 0.45 }]      // the chair; the desk is on its far side
+  avoid: [{ x: WIN.x - 0.05, z: Z0 + 1.2, r: 0.52, open: { x: 0, z: 1 } }, { x: CUSHION.x, z: CUSHION.z, r: 0.45 }, { x: HELM.x, z: HELM.z - 0.25, r: 0.6, open: { x: 0, z: -1 } }]      // the chair; the desk is on its far side
 }, { shells: FUR_LAYERS });
 room.add(cat.root);
+
+// ------------------------------------------------------------------ the universe
+
+// The room is a ship. From the helm at its open front it can be flown about,
+// and out there are other people's homes (_data/homes/), each in a sky of its
+// own colour. Come close to one and it can be docked with: it swings round to
+// put its open side to the room's, the wall that would block the view is
+// lifted away, a gangway joins the two floors, and you can walk across.
+{
+  box(room, 0.72, 0.6, 0.3, mat(C.slab), HELM.x, 0.3, HELM.z, 0.05);
+  const top = box(room, 0.8, 0.05, 0.4, mat(C.woodDark), HELM.x, 0.66, HELM.z - 0.04, 0.02);
+  top.rotation.x = -0.42;
+  const dots = [0xffb46b, 0x5fcfc0, 0xc9788a, 0x7f8de0, 0xf1c27d];
+  dots.forEach((c, i) => {
+    const b = ball(room, 0.022, glow(c, 2.2), HELM.x - 0.28 + i * 0.07, 0.71 - 0.045, HELM.z - 0.14);
+    b.castShadow = false;
+  });
+  const wheel = add(room, new THREE.TorusGeometry(0.13, 0.018, 8, 24), mat(C.amber, { roughness: 0.4, metalness: 0.4 }), HELM.x + 0.14, 0.82, HELM.z - 0.1);
+  wheel.rotation.x = -0.42;
+  cyl(room, 0.015, 0.015, 0.14, mat(C.metal), HELM.x + 0.14, 0.75, HELM.z - 0.07, 8).rotation.x = Math.PI / 2 - 0.42;
+  cyl(room, 0.17, 0.17, 0.06, mat(C.rose, { roughness: 1 }), HELM.x, 0.42, HELM.z - 0.5, 20);
+  cyl(room, 0.03, 0.12, 0.4, mat(C.dark), HELM.x, 0.2, HELM.z - 0.5, 10);
+}
+
+let HOMES = [];
+try {
+  const all = JSON.parse(document.getElementById("hideaway-homes").textContent) || {};
+  HOMES = Object.keys(all).map((key) => buildHome(all[key] || {}, key));
+} catch (e) { /* an empty sky */ }
+for (const h of HOMES) scene.add(h.group);
+
+// Two warm lights shared between whichever homes are nearest, so that the
+// number of lights on the page never changes however many homes there are.
+const hearth = [0, 1].map(() => {
+  const l = new THREE.PointLight(0xffc98a, 0, 9, 2);
+  scene.add(l);
+  return l;
+});
+
+const ship = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), last: new THREE.Vector3(), near: null, glide: null, docked: null, gangway: null };
+const GAP = 1.1;
+ship.label = () => (ship.docked ? "cast off from " + ship.docked.name : ship.near && !ship.glide ? "dock with " + ship.near.name : "leave the helm");
+ship.use = () => {
+  if (ship.glide) return;
+  if (ship.docked) {
+    const h = ship.docked;
+    h.side.visible = true;
+    scene.attach(h.group);
+    room.remove(ship.gangway);
+    ship.docked = ship.gangway = null;
+    person.floors(null);
+    ship.vel.set(0, 0, -1.2);            // a gentle push off
+  } else if (ship.near) {
+    const h = ship.near;
+    ship.vel.set(0, 0, 0);
+    ship.glide = { home: h, to: new THREE.Vector3(h.group.position.x, h.group.position.y, h.group.position.z - (D / 2 + GAP + h.w / 2)) };
+  } else person.stand();
+};
+function moor(h) {
+  // Lash the two together: their home becomes part of the room until cast off.
+  ship.docked = h;
+  ship.glide = null;
+  room.attach(h.group);
+  h.side.visible = false;
+  const bx = Math.min(1.05, h.d / 2 - 0.6);
+  ship.gangway = box(room, 0.9, 0.07, GAP + 0.3, mat(C.wood), bx, -0.036, D / 2 + GAP / 2, 0.02);
+  person.floors([
+    { x0: X0, x1: -X0, z0: Z0, z1: -Z0 },
+    { x0: bx - 0.45, x1: bx + 0.45, z0: D / 2 - 0.5, z1: D / 2 + GAP + 0.5 },
+    { x0: -h.d / 2, x1: h.d / 2, z0: D / 2 + GAP, z1: D / 2 + GAP + h.w }
+  ]);
+}
+const turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+
+// Markers at the edge of the view for where everyone is, shown at the helm.
+const nav = document.getElementById("nav"), marks = [];
+if (nav) {
+  for (const h of [{ name: "Your own sky", home: new THREE.Vector3(), mine: true }, ...HOMES]) {
+    const el = document.createElement("span");
+    nav.appendChild(el);
+    marks.push({ h, el });
+  }
+}
+const seen = new THREE.Vector3();
+function steer(dt, thrust, piloting) {
+  const k = (r) => 1 - Math.exp(-dt * r);
+  if (ship.glide) {
+    const g = ship.glide;
+    ship.pos.lerp(g.to, k(1.6));
+    g.home.group.rotation.y = turnTo(g.home.group.rotation.y, Math.PI / 2, k(2.2));
+    if (ship.pos.distanceTo(g.to) < 0.03) { ship.pos.copy(g.to); g.home.group.rotation.y = Math.PI / 2; moor(g.home); }
+  } else if (!ship.docked) {
+    if (thrust) ship.vel.addScaledVector(thrust, 11 * dt);
+    ship.vel.multiplyScalar(Math.exp(-dt * (thrust ? 0.5 : 1.3)));
+    if (ship.vel.length() > 18) ship.vel.setLength(18);
+    ship.pos.addScaledVector(ship.vel, dt);
+  }
+
+  // Homes left alone drift back to where they belong; the nearest can be docked with.
+  let near = null, nd = 24;
+  for (const h of HOMES) {
+    if (h !== ship.docked && h !== (ship.glide && ship.glide.home)) {
+      h.group.position.lerp(h.home, k(0.5));
+      h.group.rotation.y = turnTo(h.group.rotation.y, h.turn, k(0.5));
+      h.group.position.y = h.home.y + Math.sin(t * 0.4 + h.home.x) * 0.08;
+      const d = h.group.position.distanceTo(ship.pos);
+      if (d < nd) { nd = d; near = h; }
+    }
+    if (h.planet) h.planet.children[0].rotation.y = t * 0.03;
+  }
+  ship.near = ship.docked ? null : near;
+
+  // The sky takes on the colour of whoever's home is closest, and the two
+  // shared lights go to the two nearest hearths.
+  const order = HOMES.map((h) => ({ h, d: h.group.getWorldPosition(seen).distanceTo(camera.position) })).sort((a, b) => a.d - b.d);
+  const u = sky.material.uniforms, first = order[0];
+  let w = first ? Math.min(1, Math.max(0, (58 - first.d) / 34)) : 0;       // only once you are well on your way there
+  w = w * w * (3 - 2 * w);
+  for (const key of ["low", "mid", "high"]) u[key].value.copy(MY_SKY[key]).lerp(first ? first.h.sky[key] : MY_SKY[key], w);
+  hearth.forEach((l, i) => {
+    const o = order[i];
+    if (!o) { l.intensity = 0; return; }
+    l.position.copy(o.h.lamp);
+    o.h.group.localToWorld(l.position);
+    l.intensity = 2.4 * Math.min(1, Math.max(0, (70 - o.d) / 50));
+  });
+
+  for (const m of marks) {
+    const at = m.h.mine ? m.h.home : m.h.group.getWorldPosition(seen);
+    const d = at.distanceTo(ship.pos);
+    const show = piloting && !ship.docked && (m.h.mine ? d > 30 : true);
+    m.el.hidden = !show;
+    if (!show) continue;
+    seen.copy(at).project(camera);
+    let x = seen.x, y = seen.y;
+    if (seen.z > 1) { x = -x; y = -y; }                       // behind the camera: point the way round
+    const edge = Math.max(Math.abs(x) / 0.9, Math.abs(y) / 0.84, seen.z > 1 ? 1e3 : 1);
+    if (edge > 1) { x /= edge; y /= edge; if (seen.z > 1) { const n = Math.max(Math.abs(x) / 0.9, Math.abs(y) / 0.84) || 1; x /= n; y /= n; } }
+    m.el.style.transform = `translate(-50%, -50%) translate(${((x + 1) / 2) * window.innerWidth}px, ${((1 - y) / 2) * window.innerHeight}px)`;
+    m.el.textContent = `${m.h.name} · ${Math.round(d)} m`;
+  }
+}
 
 // ------------------------------------------------------------------ you
 
@@ -869,6 +1020,11 @@ const person = createPerson({
       name: "lamp", label: () => (moonLamp.on ? "switch off the lamp" : "switch on the lamp"),
       x: moonLamp.x, z: moonLamp.z + 0.5, r: 0.55, use: () => moonLamp.toggle()
     },
+    {
+      name: "helm", label: "take the helm", x: HELM.x, z: HELM.z - 0.5, r: 0.75, stay: true,
+      seat: { x: HELM.x, y: 0.45, z: HELM.z - 0.5, yaw: 0 },
+      seated: { label: () => ship.label(), use: () => ship.use() }
+    },
     { name: "telescope", label: "look through the telescope", x: -X0 - 0.6, z: -Z0 - 0.75, r: 0.85, use: () => scope.enter() },
     { name: "shelf", label: "take down a book", x: -X0 - 0.56, z: Z0 + 0.85, r: 0.8, use: () => openBook() },
     {
@@ -883,7 +1039,7 @@ const person = createPerson({
 // It starts on the ringed planet; drag to sweep, scroll for more or less glass.
 const scope = { on: false, yaw: 0, pitch: 0, fov: 20, el: document.getElementById("scope") };
 scope.enter = () => {
-  const at = planet.getWorldPosition(new THREE.Vector3()).sub(new THREE.Vector3(-X0 - 0.6, 1.5, -Z0 - 0.75));
+  const at = planet.getWorldPosition(new THREE.Vector3()).sub(new THREE.Vector3(-X0 - 0.6, 1.5, -Z0 - 0.75).add(ship.pos));
   scope.yaw = Math.atan2(at.x, at.z);
   scope.pitch = Math.atan2(at.y, Math.hypot(at.x, at.z));
   scope.fov = 20;
@@ -954,7 +1110,7 @@ moon.shadow.camera.near = 1;
 moon.shadow.camera.far = 24;
 moon.shadow.bias = -0.0005;
 moon.shadow.normalBias = 0.03;
-scene.add(moon, moon.target);
+room.add(moon, moon.target);       // the moonlight travels with the room
 
 // A little fill from the open side, so the near faces are not black.
 const fill = new THREE.DirectionalLight(0x7a6bd6, 0.55);
@@ -996,7 +1152,9 @@ const meteor = new THREE.Mesh(
   })
 );
 meteor.scale.set(14, 0.22, 1);
-scene.add(meteor);
+const drift = new THREE.Group();         // things in the sky that keep the room company wherever it goes
+scene.add(drift);
+drift.add(meteor);
 const shot = { next: 3.5, t0: -1, from: new THREE.Vector3(), dir: new THREE.Vector3() };
 
 // ------------------------------------------------------------------ camera
@@ -1027,6 +1185,7 @@ let drag = null, moved = false;
 const keys = new Set(), WALK = ["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"];
 const fp = { on: false, yaw: 0, pitch: 0 };
 let follow = "cat", wasLying = false;
+const thrust = new THREE.Vector3();
 window.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
@@ -1043,12 +1202,12 @@ window.addEventListener("keydown", (e) => {
     if (WALK.includes(k)) e.preventDefault();
     return;
   }
-  if (WALK.includes(k)) {
+  if (WALK.includes(k) || k === "shift" || (k === " " && person.seated?.name === "helm")) {
     keys.add(k);
-    follow = "you";
-    e.preventDefault();
+    if (k !== "shift") { follow = "you"; e.preventDefault(); }
   } else if (e.repeat) return;
   else if (k === "e") person.interact();
+  else if (k === "escape") person.stand();
   else if (k === " ") { person.jump(); e.preventDefault(); }
   else if (k === "c") follow = follow === "cat" ? "you" : "cat";
   else if (k === "v") {
@@ -1099,7 +1258,8 @@ canvas.addEventListener("pointermove", (e) => {
     drag = { x: e.clientX, y: e.clientY };
     return;
   }
-  view.daz = clamp(view.daz - (e.clientX - drag.x) * 0.005, LIM.az);
+  view.daz = view.daz - (e.clientX - drag.x) * 0.005;
+  if (person.seated?.name !== "helm") view.daz = clamp(view.daz, LIM.az);      // at the helm you may look all the way round
   view.dpol = clamp(view.dpol - (e.clientY - drag.y) * 0.004, LIM.pol);
   drag = { x: e.clientX, y: e.clientY };
   moved = true;
@@ -1191,6 +1351,17 @@ function frame() {
     const fx = fp.on ? Math.sin(fp.yaw) : -Math.sin(view.az), fz = fp.on ? Math.cos(fp.yaw) : -Math.cos(view.az);
     step = { x: fx * mz - fz * mx, z: fz * mz + fx * mx };
   }
+  // At the helm the same keys fly the room; Space and Shift take it up and down.
+  const piloting = person.seated?.name === "helm";
+  const lift = piloting ? (keys.has(" ") ? 1 : 0) - (keys.has("shift") ? 1 : 0) : 0;
+  steer(dt, piloting && (step || lift) ? thrust.set(step ? step.x : 0, lift, step ? step.z : 0) : null, piloting);
+  if (!piloting && Math.abs(view.daz - clamp(view.daz, LIM.az)) > 1e-4) view.daz = clamp(Math.atan2(Math.sin(view.daz), Math.cos(view.daz)), LIM.az);
+  room.position.copy(ship.pos);
+  room.position.y += Math.sin(t * 0.5) * 0.06;
+  drift.position.copy(ship.pos);
+  target.add(seen.copy(ship.pos).sub(ship.last));          // the camera rides along
+  ship.last.copy(ship.pos);
+  if (piloting) step = null;
   person.update(dt, step, fp.on && !person.seated ? fp.yaw : undefined);
   cat.keepOff.chair = person.seated?.name === "chair";
   hearts.update(dt);
@@ -1209,7 +1380,7 @@ function frame() {
   if (promptEl && promptEl.textContent !== say) { promptEl.textContent = say; promptEl.hidden = !say; }
 
   if (scope.on) {
-    camera.position.set(-X0 - 0.6, 1.5, -Z0 - 0.75);
+    camera.position.set(-X0 - 0.6, 1.5, -Z0 - 0.75).add(ship.pos);
     const cp = Math.cos(scope.pitch);
     camera.lookAt(camera.position.x + Math.sin(scope.yaw) * cp, camera.position.y + Math.sin(scope.pitch), camera.position.z + Math.cos(scope.yaw) * cp);
     if (camera.fov !== scope.fov) { camera.fov = scope.fov; camera.updateProjectionMatrix(); }
@@ -1222,7 +1393,7 @@ function frame() {
     const near = Math.min(1, Math.max(0, (9 - view.r) / 4.5)), close = near * near * (3 - 2 * near);
     (follow === "you" ? person.root : cat.root).getWorldPosition(aim);
     aim.y += follow === "you" ? 0.62 : 0.24;
-    aim.lerpVectors(HOME, aim, close);
+    aim.lerpVectors(seen.copy(HOME).add(ship.pos), aim, close);
     target.lerp(aim, 1 - Math.exp(-dt * 4));
     placeCamera();
   }
@@ -1234,7 +1405,6 @@ function frame() {
   planet.children[0].rotation.y = t * 0.03;
 
   // The room rides a slow swell.
-  room.position.y = Math.sin(t * 0.5) * 0.06;
   room.rotation.z = Math.sin(t * 0.33) * 0.006;
 
   // The arm goes through its motions.
@@ -1287,7 +1457,9 @@ function frame() {
     hint.style.opacity = "0";
     moved = false;
   }
-  window.__hideaway = { cat, view, camera, target, room, arm, person, fp, tv, moonLamp, reader, scope, pace };   // a handle for poking at the scene from the console
+  sky.position.copy(camera.position);
+  heavens.position.copy(camera.position);
+  window.__hideaway = { cat, view, camera, target, room, arm, person, fp, tv, moonLamp, reader, scope, pace, ship, HOMES };   // a handle for poking at the scene from the console
 requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
