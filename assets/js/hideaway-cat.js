@@ -23,7 +23,7 @@
 import * as THREE from "three";
 
 const SCALE = 1.25;
-const CELL = 0.0035;       // size of a cell of the grid the skin is cut from
+const CELL = 0.0042;       // size of a cell of the grid the skin is cut from
 const KREF = 0.008;
 
 const FUR = { coat: "#d6975a", stripe: "#b26a2c", pale: "#efc998", white: "#fdf6ea", pink: "#e89a92", line: "#5a2f1c" };
@@ -552,7 +552,7 @@ function easePose(cur, to, k) {
 // ------------------------------------------------------------------ the cat
 
 // `shells` is how many layers of fur are drawn over her skin; 0 leaves her smooth.
-export function createCat(places, { shells = 8 } = {}) {
+export function createCat(places, { shells = 6 } = {}) {
   const SHELLS = Math.max(0, shells);
   const rig = new THREE.Group();           // where she is, and which way she faces
   rig.scale.setScalar(SCALE);

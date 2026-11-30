@@ -811,7 +811,7 @@ function closeBook() {
 // settles facing there (0 looks along +x, a quarter turn looks at the window).
 const BED_TOP = 0.59, SEAT_TOP = 0.545;
 // ?fur=0 in the address draws her without the layers of fur, for a slow machine.
-const FUR_LAYERS = Math.min(12, Math.max(0, parseInt(new URLSearchParams(location.search).get("fur") ?? "8", 10) || 0));
+const FUR_LAYERS = Math.min(12, Math.max(0, parseInt(new URLSearchParams(location.search).get("fur") ?? "6", 10) || 0));
 const cat = createCat({
   floor: {
     rug: { x: 0.2, z: 0.8 },
