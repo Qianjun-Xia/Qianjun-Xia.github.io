@@ -16,11 +16,17 @@
 # room    wall, trim, floor, base (the slab underneath), window, lights
 # things  what is in it. Each has
 #           is       one of: bed desk chair sofa table shelf plant tree lamp
-#                    rug tv fire crate
+#                    rug tv fire crate guns rack target track bench yoyos
+#                    (guns and yoyos hang on a wall: put them against the
+#                    back one, as the side wall is lifted away for visitors)
 #           at       [x, z] on the floor; [0, 0] is the middle, the walls are
 #                    along the low-x and low-z edges
 #           turn     radians; 0 faces the open front
 #           colour, colour2, scale (0.5 to 1.6)
+# host    a small figure of you, at home (see zigzag.yml): at, turn, `says`
+#         (what they shout now and then, and when someone says hi), and
+#         `look`: skin hair top trim legs shoe, `style: ponytail`, `band`
+#         (a headband), `toy` (the colour of their yo-yo)
 #
 # This one and example-ember.yml are examples. Delete them when real ones arrive.
 name: "Moss"

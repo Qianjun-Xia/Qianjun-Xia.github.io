@@ -938,6 +938,7 @@ ship.use = () => {
   if (ship.glide) return;
   if (ship.docked) {
     const h = ship.docked;
+    if (h.host) h.host.shout(false);     // seen off
     h.side.visible = true;
     scene.attach(h.group);
     room.remove(ship.gangway);
@@ -954,6 +955,7 @@ function moor(h) {
   // Lash the two together: their home becomes part of the room until cast off.
   ship.docked = h;
   ship.glide = null;
+  if (h.host) h.host.shout(false);       // and welcomed aboard
   room.attach(h.group);
   h.side.visible = false;
   const bx = Math.min(1.05, h.d / 2 - 0.6);
@@ -975,7 +977,7 @@ if (nav) {
     marks.push({ h, el });
   }
 }
-const seen = new THREE.Vector3();
+const seen = new THREE.Vector3(), caller = new THREE.Vector3(), hostAt = new THREE.Vector3();
 function steer(dt, thrust, piloting) {
   const k = (r) => 1 - Math.exp(-dt * r);
   if (ship.glide) {
@@ -1010,6 +1012,7 @@ function steer(dt, thrust, piloting) {
   for (const o of order) {
     const far = o.d > (o.h.far ? 48 : 56);          // their books and cups, only from close enough to see them
     if (far !== o.h.far) { o.h.far = far; for (const m of o.h.small) m.visible = !far; }
+    if (!far) o.h.tick(t, dt, o.h === ship.docked ? person.root.getWorldPosition(caller) : null);
   }
   const u = sky.material.uniforms, first = order[0];
   let w = first ? Math.min(1, Math.max(0, (58 - first.d) / 34)) : 0;       // only once you are well on your way there
@@ -1081,6 +1084,12 @@ const person = createPerson({
     },
     { name: "telescope", label: "look through the telescope", x: -X0 - 0.6, z: -Z0 - 0.75, r: 0.85, use: () => scope.enter() },
     { name: "shelf", label: "take down a book", x: -X0 - 0.56, z: Z0 + 0.85, r: 0.8, use: () => openBook() },
+    {
+      // Whoever lives in the home alongside, once the two are lashed together.
+      name: "host", r: 1.0, label: () => "say hi to " + ship.docked.host.name,
+      at: () => (ship.docked && ship.docked.host ? room.worldToLocal(ship.docked.host.root.getWorldPosition(hostAt)) : null),
+      use: () => ship.docked.host.shout(true)
+    },
     {
       name: "mimi", label: "stroke Mimi", r: 0.75, at: () => (cat.where.y < 0.9 ? cat.where : null),
       use: () => { cat.pet(); hearts.burst(cat.where.x, cat.where.y + 0.5, cat.where.z); }
@@ -1461,7 +1470,9 @@ function frame() {
     const near = Math.min(1, Math.max(0, (9 - view.r) / 4.5)), close = near * near * (3 - 2 * near);
     (follow === "you" ? person.root : cat.root).getWorldPosition(aim);
     aim.y += follow === "you" ? 0.62 : 0.24;
-    aim.lerpVectors(seen.copy(HOME).add(ship.pos), aim, close);
+    // Mimi is only followed from close in; you are followed from any distance,
+    // or walking over to someone else's home would leave you out of the picture.
+    aim.lerpVectors(seen.copy(HOME).add(ship.pos), aim, follow === "you" ? 1 : close);
     target.lerp(aim, 1 - Math.exp(-dt * 4));
     placeCamera();
   }

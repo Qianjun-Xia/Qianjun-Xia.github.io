@@ -17,12 +17,19 @@ import * as THREE from "three";
 
 const RADIUS = 0.17;         // how wide they are, for bumping into things
 const STEP = 0.09, HEAD = 1.12;      // what they step up onto without noticing, and how tall they are
-const SPEED = 1.5, HIP = 0.34;
+const SPEED = 1.5;
+export const HIP = 0.34;
 const JUMP = 4.25, GRAVITY = 10.5;   // enough spring to land on the desk
 
-const LOOK = { skin: "#ffd9bd", hair: "#3b2a24", top: "#f3b562", trim: "#fff3dc", legs: "#4a5594", shoe: "#2a2d55", blush: "#ff9f9a", ink: "#2b1d1a" };
+const BASE = { skin: "#ffd9bd", hair: "#3b2a24", top: "#f3b562", trim: "#fff3dc", legs: "#4a5594", shoe: "#2a2d55", blush: "#ff9f9a", ink: "#2b1d1a" };
 
-function figure() {
+/*
+ * The figure itself, for whoever wants one: you, or someone at home in their
+ * own room. `look` gives the colours; `style: "ponytail"` sweeps the hair back
+ * and ties it, and `band` puts a headband across the forehead.
+ */
+export function figure(look = {}) {
+  const LOOK = { ...BASE, ...look };
   const root = new THREE.Group();
   // A little light of their own, so their face is not lost in the blue of the room.
   const mat = (color, o = {}) => {
@@ -57,13 +64,36 @@ function figure() {
   head.position.y = 0.52;
   body.add(head);
   put(head, S(0.205, 36, 28), skin, 0, 0, 0, 1.06, 0.94, 1);
-  // Hair: a cap over the top and back, and a fringe.
   const hair = mat(LOOK.hair, { roughness: 0.7 });
-  put(head, new THREE.SphereGeometry(0.215, 36, 20, 0, Math.PI * 2, 0, Math.PI * 0.52), hair, 0, 0.012, -0.022, 1.07, 0.98, 1.03);
-  put(head, S(0.11), hair, 0, 0.125, 0.105, 1.5, 0.62, 0.8);
-  put(head, S(0.07), hair, -0.14, 0.07, 0.09, 0.8, 1.2, 0.9);
-  put(head, S(0.07), hair, 0.14, 0.07, 0.09, 0.8, 1.2, 0.9);
-  put(head, S(0.05), hair, 0.03, 0.215, -0.02, 0.7, 1.2, 0.7).rotation.z = -0.5;       // a tuft that will not lie flat
+  const cap = () => put(head, new THREE.SphereGeometry(0.215, 36, 20, 0, Math.PI * 2, 0, Math.PI * 0.52), hair, 0, 0.012, -0.022, 1.07, 0.98, 1.03);
+  let tail = null;
+  if (LOOK.style === "ponytail") {
+    // Long hair swept straight back, down past the ears, and tied low. On top
+    // it is one full shape that only shows where it stands proud of the head,
+    // which is above the forehead and all down the back.
+    put(head, S(0.19, 32, 22), hair, 0, 0.075, -0.03, 1.12, 0.8, 1.1);
+    put(head, S(0.12), hair, 0, -0.045, -0.105, 1.25, 1.15, 0.85);
+    for (const s of [-1, 1]) put(head, S(0.07), hair, s * 0.165, -0.03, -0.115, 0.5, 1.5, 0.9);
+    tail = new THREE.Group();
+    tail.position.set(0, -0.05, -0.205);
+    head.add(tail);
+    put(tail, S(0.036, 14, 10), mat(LOOK.band || LOOK.ink), 0, 0, 0, 1, 0.8, 1);
+    put(tail, S(0.055, 16, 12), hair, 0, -0.095, -0.018, 1, 1.9, 0.85);
+    put(tail, S(0.043, 14, 10), hair, 0, -0.215, -0.026, 1, 1.9, 0.85);
+    put(tail, S(0.027, 12, 8), hair, 0, -0.31, -0.022, 1, 1.7, 0.9);
+  } else {
+    // A cap over the top and back, and a fringe.
+    cap();
+    put(head, S(0.11), hair, 0, 0.125, 0.105, 1.5, 0.62, 0.8);
+    put(head, S(0.07), hair, -0.14, 0.07, 0.09, 0.8, 1.2, 0.9);
+    put(head, S(0.07), hair, 0.14, 0.07, 0.09, 0.8, 1.2, 0.9);
+    put(head, S(0.05), hair, 0.03, 0.215, -0.02, 0.7, 1.2, 0.7).rotation.z = -0.5;       // a tuft that will not lie flat
+  }
+  if (LOOK.band) {
+    // A wide band of cloth round the forehead, lying close so the hair stands up behind it.
+    const band = put(head, new THREE.SphereGeometry(0.2135, 36, 4, 0, Math.PI * 2, Math.PI * 0.3, Math.PI * 0.125), mat(LOOK.band, { roughness: 1 }), 0, 0, 0, 1.06, 0.94, 1);
+    band.rotation.x = 0.1;
+  }
 
   const eyes = [];
   for (const s of [-1, 1]) {
@@ -105,7 +135,7 @@ function figure() {
   put(book, new THREE.BoxGeometry(0.185, 0.012, 0.135), mat("#fff8ea"), 0, 0.008, 0);
   book.visible = false;
 
-  return { root, body, head, eyes, arms, legs, book, cover };
+  return { root, body, head, eyes, mouth, arms, legs, book, cover, tail };
 }
 
 // Flatten everything solid in the room onto the floor, as rectangles.

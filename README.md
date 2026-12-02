@@ -20,8 +20,8 @@ Built with Jekyll, served by GitHub Pages from `master`.
 | `assets/js/hideaway-cat.js` | Mimi, the cat who lives in that room: a skinned, rigged model and the behaviour that walks her between the bed, chair, desk and floor |
 | `assets/js/hideaway-person.js` | The small figure you walk about as (WASD, Space to jump, E to use what is near, V for first person), and the collision that stops them at the furniture |
 | `_data/hideaway.yml` | The books on the shelf in that room: titles and text, shown when you take one down |
-| `assets/js/hideaway-homes.js` | Other people's homes in the same sky, built from their descriptions; the room flies between them from its helm and can dock with one |
-| `_data/homes/` | One file per home: where it floats, its colours and sky, and what is in it. `example-moss.yml` explains every line |
+| `assets/js/hideaway-homes.js` | Other people's homes in the same sky, built from their descriptions; the room flies between them from its helm and can dock with one. A home may have its owner in it as a small figure |
+| `_data/homes/` | One file per home: where it floats, its colours and sky, and what is in it. `example-moss.yml` explains every line; `zigzag.yml` is ZigZag's armoury |
 
 ## Design
 
